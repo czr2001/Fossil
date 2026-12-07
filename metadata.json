@@ -1,0 +1,6 @@
+{
+  "name": "Fossil Quest",
+  "description": "A paleontological fossil excavation, preparation, collection, and phylogenetic encyclopedia game with bilingual Chinese and English support.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

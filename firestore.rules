@@ -1,0 +1,218 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidStringList(listVal, maxLen) {
+      return listVal is list &&
+             listVal.size() <= maxLen &&
+             (listVal.size() == 0 || (listVal[0] is string && listVal[0].size() <= 64));
+    }
+
+    function isValidWearMap(wearMap) {
+      return wearMap is map &&
+             wearMap.size() <= 10 &&
+             wearMap.keys().hasOnly([
+               'rusty_pick', 'geo_hammer', 'pneumatic_chisel', 'diamond_saw', 'laser_scanner',
+               'fine_brush', 'air_scribe', 'ultrasonic_microscope'
+             ]);
+    }
+
+    function isValidPlayerProfile(data, userId) {
+      return data.userId == userId &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 40 &&
+             data.registered is bool &&
+             data.level is int && data.level >= 1 && data.level <= 100 &&
+             data.xp is int && data.xp >= 0 &&
+             data.gold is int && data.gold >= 0 &&
+             data.diamonds is int && data.diamonds >= 0 &&
+             (!('stamina' in data) || (data.stamina is int && data.stamina >= 0 && data.stamina <= 30)) &&
+             (!('lastStaminaSyncMs' in data) || (data.lastStaminaSyncMs is int && data.lastStaminaSyncMs >= 0)) &&
+             data.equippedDigToolId is string && data.equippedDigToolId.size() >= 1 && data.equippedDigToolId.size() <= 64 &&
+             data.equippedPrepToolId is string && data.equippedPrepToolId.size() >= 1 && data.equippedPrepToolId.size() <= 64 &&
+             isValidStringList(data.ownedToolIds, 30) &&
+             (!('toolWearMap' in data) || isValidWearMap(data.toolWearMap)) &&
+             data.prepLabUnlocked is bool &&
+             data.passXp is int && data.passXp >= 0 &&
+             data.passPremium is bool &&
+             isValidStringList(data.claimedPassTiers, 60) &&
+             isValidStringList(data.claimedMissionIds, 60) &&
+             data.totalExcavations is int && data.totalExcavations >= 0 &&
+             data.totalPrepared is int && data.totalPrepared >= 0 &&
+             data.totalSold is int && data.totalSold >= 0 &&
+             (!('totalAuctionsSold' in data) || (data.totalAuctionsSold is int && data.totalAuctionsSold >= 0)) &&
+             data.ammoniteFoundCount is int && data.ammoniteFoundCount >= 0 &&
+             data.rareOrAboveFoundCount is int && data.rareOrAboveFoundCount >= 0 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidRarity(rarity) {
+      return rarity in ['COMMON', 'UNCOMMON', 'RARE', 'EPIC', 'MYTHIC'];
+    }
+
+    function isValidCollectedFossil(data, userId) {
+      return data.userId == userId &&
+             data.speciesId is string && data.speciesId.size() >= 1 && data.speciesId.size() <= 64 &&
+             data.siteId is string && data.siteId.size() >= 1 && data.siteId.size() <= 64 &&
+             isValidRarity(data.rarity) &&
+             data.completeness is int && data.completeness >= 1 && data.completeness <= 100 &&
+             data.sizeCm is number && data.sizeCm > 0 && data.sizeCm <= 500 &&
+             data.prepared is bool &&
+             data.prepBonusPct is int && data.prepBonusPct >= 0 && data.prepBonusPct <= 60 &&
+             data.sellValue is int && data.sellValue >= 1 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidDiscoveredSpecies(data, userId) {
+      return data.userId == userId &&
+             data.speciesId is string && data.speciesId.size() >= 1 && data.speciesId.size() <= 64 &&
+             data.firstSiteId is string && data.firstSiteId.size() >= 1 && data.firstSiteId.size() <= 64 &&
+             data.maxSizeCm is number && data.maxSizeCm > 0 && data.maxSizeCm <= 500 &&
+             data.bestCompleteness is int && data.bestCompleteness >= 1 && data.bestCompleteness <= 100 &&
+             data.discoveredCount is int && data.discoveredCount >= 1 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'registered', 'level', 'xp', 'gold', 'diamonds',
+                         'stamina', 'lastStaminaSyncMs',
+                         'equippedDigToolId', 'equippedPrepToolId', 'ownedToolIds', 'toolWearMap',
+                         'prepLabUnlocked', 'passXp', 'passPremium', 'claimedPassTiers', 'claimedMissionIds',
+                         'totalExcavations', 'totalPrepared', 'totalSold', 'totalAuctionsSold',
+                         'ammoniteFoundCount', 'rareOrAboveFoundCount', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'registered', 'level', 'xp', 'gold', 'diamonds',
+                         'stamina', 'lastStaminaSyncMs',
+                         'equippedDigToolId', 'equippedPrepToolId', 'ownedToolIds', 'toolWearMap',
+                         'prepLabUnlocked', 'passXp', 'passPremium', 'claimedPassTiers', 'claimedMissionIds',
+                         'totalExcavations', 'totalPrepared', 'totalSold', 'totalAuctionsSold',
+                         'ammoniteFoundCount', 'rareOrAboveFoundCount', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidPlayerProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidPlayerProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'registered', 'level', 'xp', 'gold', 'diamonds',
+                         'stamina', 'lastStaminaSyncMs',
+                         'equippedDigToolId', 'equippedPrepToolId', 'ownedToolIds', 'toolWearMap',
+                         'prepLabUnlocked', 'passXp', 'passPremium', 'claimedPassTiers', 'claimedMissionIds',
+                         'totalExcavations', 'totalPrepared', 'totalSold', 'totalAuctionsSold',
+                         'ammoniteFoundCount', 'rareOrAboveFoundCount', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /fossils/{fossilId} {
+        allow get: if isOwner(userId) && isValidId(fossilId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(fossilId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'speciesId', 'siteId', 'rarity', 'completeness',
+                           'sizeCm', 'prepared', 'prepBonusPct', 'sellValue', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'speciesId', 'siteId', 'rarity', 'completeness',
+                           'sizeCm', 'prepared', 'prepBonusPct', 'sellValue', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidCollectedFossil(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(fossilId) &&
+                         isValidCollectedFossil(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().speciesId == existing().speciesId &&
+                         incoming().siteId == existing().siteId &&
+                         incoming().rarity == existing().rarity &&
+                         incoming().sizeCm == existing().sizeCm &&
+                         incoming().createdAt == existing().createdAt &&
+                         existing().prepared == false &&
+                         incoming().prepared == true &&
+                         incoming().completeness >= existing().completeness &&
+                         incoming().sellValue >= existing().sellValue &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'completeness', 'prepared', 'prepBonusPct', 'sellValue', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(fossilId);
+      }
+
+      match /bio_tree/{speciesId} {
+        allow get: if isOwner(userId) && isValidId(speciesId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(speciesId) &&
+                         incoming().speciesId == speciesId &&
+                         incoming().keys().hasAll([
+                           'userId', 'speciesId', 'firstSiteId', 'maxSizeCm',
+                           'bestCompleteness', 'discoveredCount', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'speciesId', 'firstSiteId', 'maxSizeCm',
+                           'bestCompleteness', 'discoveredCount', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidDiscoveredSpecies(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(speciesId) &&
+                         isValidDiscoveredSpecies(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().speciesId == existing().speciesId &&
+                         incoming().firstSiteId == existing().firstSiteId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().maxSizeCm >= existing().maxSizeCm &&
+                         incoming().bestCompleteness >= existing().bestCompleteness &&
+                         incoming().discoveredCount > existing().discoveredCount &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'maxSizeCm', 'bestCompleteness', 'discoveredCount', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(speciesId);
+      }
+    }
+  }
+}

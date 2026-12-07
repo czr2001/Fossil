@@ -1,0 +1,100 @@
+{
+  "entities": {
+    "PlayerProfile": {
+      "title": "PlayerProfile",
+      "description": "Authenticated paleontologist player state including level, currencies, stamina, tool wear, missions, auction stats, and explorer pass progress.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "displayName": { "type": "string", "description": "Player chosen paleontologist nickname." },
+        "registered": { "type": "boolean", "description": "Whether initial explorer registration is complete." },
+        "level": { "type": "integer", "description": "Current explorer level (1..100)." },
+        "xp": { "type": "integer", "description": "Total accumulated experience points." },
+        "gold": { "type": "integer", "description": "Gold coins currency." },
+        "diamonds": { "type": "integer", "description": "Premium diamonds currency." },
+        "stamina": { "type": "integer", "description": "Current excavation stamina (0..30)." },
+        "lastStaminaSyncMs": { "type": "integer", "description": "Epoch milliseconds of last stamina regeneration sync." },
+        "equippedDigToolId": { "type": "string", "description": "Currently equipped excavation tool ID (or 'none' if scrapped)." },
+        "equippedPrepToolId": { "type": "string", "description": "Currently equipped fossil preparation tool ID." },
+        "ownedToolIds": { "type": "array", "description": "IDs of owned excavation and preparation tools." },
+        "toolWearMap": { "type": "object", "description": "Wear percentage (0..100) per owned tool ID." },
+        "prepLabUnlocked": { "type": "boolean", "description": "Whether the Fossil Prep Lab is unlocked." },
+        "passXp": { "type": "integer", "description": "Explorer Pass experience points." },
+        "passPremium": { "type": "boolean", "description": "Whether Premium Explorer Pass is unlocked." },
+        "claimedPassTiers": { "type": "array", "description": "List of claimed Explorer Pass reward keys." },
+        "claimedMissionIds": { "type": "array", "description": "List of claimed mission IDs." },
+        "totalExcavations": { "type": "integer", "description": "Lifetime fossil excavation count." },
+        "totalPrepared": { "type": "integer", "description": "Lifetime fossils prepared in the lab." },
+        "totalSold": { "type": "integer", "description": "Lifetime fossils sold." },
+        "totalAuctionsSold": { "type": "integer", "description": "Lifetime fossils sold via Auction House." },
+        "ammoniteFoundCount": { "type": "integer", "description": "Lifetime ammonite specimens excavated." },
+        "rareOrAboveFoundCount": { "type": "integer", "description": "Lifetime Rare, Epic, or Mythic specimens excavated." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on last update." }
+      },
+      "required": [
+        "userId", "displayName", "registered", "level", "xp", "gold", "diamonds",
+        "stamina", "lastStaminaSyncMs",
+        "equippedDigToolId", "equippedPrepToolId", "ownedToolIds", "toolWearMap",
+        "prepLabUnlocked", "passXp", "passPremium", "claimedPassTiers", "claimedMissionIds",
+        "totalExcavations", "totalPrepared", "totalSold", "totalAuctionsSold",
+        "ammoniteFoundCount", "rareOrAboveFoundCount", "createdAt", "updatedAt"
+      ]
+    },
+    "CollectedFossil": {
+      "title": "CollectedFossil",
+      "description": "Individual excavated fossil specimen kept in the player's collection.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "speciesId": { "type": "string", "description": "Catalog species identifier." },
+        "siteId": { "type": "string", "description": "Excavation geological site ID." },
+        "rarity": { "type": "string", "enum": ["COMMON", "UNCOMMON", "RARE", "EPIC", "MYTHIC"] },
+        "completeness": { "type": "integer", "description": "Fossil completeness percentage (1..100)." },
+        "sizeCm": { "type": "number", "description": "Specimen length/diameter in centimeters." },
+        "prepared": { "type": "boolean", "description": "Whether cleaned in the Fossil Prep Lab." },
+        "prepBonusPct": { "type": "integer", "description": "Value bonus percentage gained from preparation." },
+        "sellValue": { "type": "integer", "description": "Current gold sell value." },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "speciesId", "siteId", "rarity", "completeness",
+        "sizeCm", "prepared", "prepBonusPct", "sellValue", "createdAt", "updatedAt"
+      ]
+    },
+    "DiscoveredSpecies": {
+      "title": "DiscoveredSpecies",
+      "description": "Bio-Tree encyclopedia entry recorded once per discovered fossil species.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "speciesId": { "type": "string", "description": "Catalog species identifier." },
+        "firstSiteId": { "type": "string", "description": "First geological site where discovered." },
+        "maxSizeCm": { "type": "number", "description": "Largest specimen size excavated in centimeters." },
+        "bestCompleteness": { "type": "integer", "description": "Highest completeness percentage recorded." },
+        "discoveredCount": { "type": "integer", "description": "Total specimens of this species excavated." },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "speciesId", "firstSiteId", "maxSizeCm",
+        "bestCompleteness", "discoveredCount", "createdAt", "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/PlayerProfile" },
+      "description": "Player account profile, currencies, stamina, tool wear, progression, missions, and pass state."
+    },
+    "/users/{userId}/fossils/{fossilId}": {
+      "schema": { "$ref": "#/entities/CollectedFossil" },
+      "description": "Player's collected and unsold fossil specimens."
+    },
+    "/users/{userId}/bio_tree/{speciesId}": {
+      "schema": { "$ref": "#/entities/DiscoveredSpecies" },
+      "description": "Player's discovered species entries for the Bio-Tree encyclopedia."
+    }
+  }
+}
